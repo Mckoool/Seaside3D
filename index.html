@@ -97,7 +97,7 @@ body.locked header .actions{opacity:.33}body.locked #lock{cursor:default}body.lo
 @media(max-width:710px){#extras{top:65px;left:8px;flex-direction:row;flex-wrap:wrap;max-width:calc(100% - 16px)}#extras button{font-size:10px;padding:0 6px;min-height:28px}#order{top:104px;left:8px;max-width:250px;font-size:11px}header .actions #shot{display:flex!important}}
 
 #crouch:disabled{opacity:.42;cursor:default}
-@media(pointer:fine){#crouch::after{content:"X";margin-left:auto;opacity:.8;border:1px solid #ba94796b;border-radius:4px;font:600 10px system-ui;padding:0 4px}
+@media(pointer:fine){#extras [data-key]::after{content:attr(data-key);margin-left:auto;opacity:.8;border:1px solid #ba94796b;border-radius:4px;font:600 10px system-ui;padding:0 4px}
  #actions.cakeFocus{top:auto;bottom:16%}}
 @media(max-width:710px),(max-height:510px){
  .tools{position:fixed;left:8px;top:65px;max-width:calc(100% - 16px);display:flex;flex-direction:column;align-items:flex-start;gap:4px;pointer-events:none}
@@ -140,7 +140,7 @@ body.locked header .actions{opacity:.33}body.locked #lock{cursor:default}body.lo
  <button id="stand" hidden><kbd>Space</kbd>Stand up</button>
 </div>
 <div id="thing" hidden></div><div id="message" role="status"></div>
-<div class="tools"><div id="extras"><button id="shift">Start shift</button><button id="tray">Take tray</button><button id="crouch" title="Toggle crouch (X or Ctrl)" aria-keyshortcuts="X Control" aria-pressed="false">Crouch</button><button id="drink">Drink</button><button id="restock">Restock cooler</button><button id="cycle">Auto day</button><button id="party">Birthday lights</button><button id="sound">Sound on</button></div>
+<div class="tools"><div id="extras"><button id="shift" data-key="V" title="Start shift or serve order (V or O)" aria-keyshortcuts="V O">Start shift</button><button id="tray" data-key="C" title="Take tray, stow or retrieve a drink, or put the tray away (C)" aria-keyshortcuts="C">Take tray</button><button id="crouch" data-key="X" title="Toggle crouch (X or Ctrl)" aria-keyshortcuts="X Control" aria-pressed="false">Crouch</button><button id="drink">Drink</button><button id="restock">Restock cooler</button><button id="cycle">Auto day</button><button id="party">Birthday lights</button><button id="sound">Sound on</button></div>
 <div id="order" hidden></div></div>
 <footer>
  <div class="guide mouse"><span id="lock">Click scene to lock mouse</span><span><kbd>W A S D</kbd> Move</span><span><kbd>E</kbd> Use</span><span><kbd>Click</kbd> Throw</span><span><kbd>R</kbd> Reset</span></div>
@@ -156,7 +156,9 @@ body.locked header .actions{opacity:.33}body.locked #lock{cursor:default}body.lo
 <p>Tap X, Ctrl or the Crouch button to lower your view and walk slowly. Tap again or press Space to stand.</p>
 <p>Look at the birthday cake and press F to remove or replace its cover. Crouch beside the party table to see the butterflies up close.</p>
 <p>R restores the whole room. G switches between automatic, lightweight and high detail rendering. L changes the lighting.</p>
-<p>Start a shift to serve drink orders and earn tips. Take the tray, pick up a drink and select Stow drink to carry up to three. Select it again with empty hands to take one back. Deliver an order near its table. Birthday lights and sound are optional. The camera button saves a clean screenshot.</p>
+<p>Press <kbd>V</kbd> to start a shift. Bring the requested drink to its table in your hand or on the tray, then press <kbd>V</kbd> again to serve. <kbd>O</kbd> also works.</p>
+<p>Press <kbd>C</kbd> to take the tray. Pick up a drink with <kbd>E</kbd> and press <kbd>C</kbd> to stow it. The tray holds three drinks. With empty hands, press <kbd>C</kbd> to retrieve a drink or put away an empty tray.</p>
+<p>Birthday lights and sound are optional. The camera button saves a clean screenshot.</p>
 <p>Use Auto day to run a full day and night in eight minutes. The thirst meter decreases while the clock runs. Hold a drink and choose Drink to restore it. Stand near the cooler and choose Restock cooler to replace drinks that are no longer in use.</p>
 <h2>About the model</h2>
 <p>This hand-built Three.js scene uses eight room photos and a cake close-up as references. Room dimensions, the corridor and hidden furniture are estimates. Small objects use simplified collisions.</p>
@@ -2084,7 +2086,12 @@ moveWalk=function(dt){
  if(stepClock>.54){effect('step');stepClock=0}
  return changed
 };
+function trayLabel(){
+ const label=!trayOn?'Take tray':carried?.drink?'Stow drink':trayItems.length?'Take drink':'Put tray away';
+ if($('tray').textContent!==label)$('tray').textContent=label
+}
 function poseTray(){
+ trayLabel();
  trayView.visible=trayOn;
  for(let i=0;i<trayItems.length;i++){
   let it=trayItems[i],pos=V((i-1)*.125,-.255,-.62).applyQuaternion(camera.quaternion).add(camera.position);
@@ -2114,14 +2121,15 @@ $('shift').onclick=()=>{
  showOrder();effect('switch')
 };
 $('tray').onclick=()=>{
- if(!trayOn){trayOn=true;$('tray').textContent='Stow drink';toast('Tray ready · pick up a drink, then stow it')}
+ if(!trayOn){trayOn=true;toast('Tray ready! Pick up a drink to stow it.')}
  else if(carried?.drink){
   if(trayItems.length>=3){toast('Tray is full');return}
-  trayItems.push(carried);carried=null;effect('clink');toast('Drink on tray · '+trayItems.length+'/3')
+  trayItems.push(carried);carried=null;effect('clink');toast('Drinks on tray  '+trayItems.length+'/3')
  }else if(trayItems.length){
   if(carried){toast('Put down the item in your hand first');return}
   carried=trayItems.pop();effect('pickup');toast('Drink taken from tray')
- }else{trayOn=false;$('tray').textContent='Take tray';toast('Tray put away')}
+ }else{trayOn=false;toast('Tray put away')}
+ trayLabel();
  request()
 };
 $('party').onclick=()=>{
@@ -2191,7 +2199,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyP')$('shot').click();
  if(e.code==='KeyB')$('party').click();
  if(e.code==='KeyC')$('tray').click();
- if(e.code==='KeyO')$('shift').click()
+ if(e.code==='KeyV'||e.code==='KeyO')$('shift').click()
 });
 restore=function(){
  autoDay=false;cancelAnimationFrame(cycleFrame);cycleFrame=0;cycleLast=0;clockMinutes=480;thirst=70;$('cycle').textContent='Auto day';$('drink').textContent='Drink (70%)';
